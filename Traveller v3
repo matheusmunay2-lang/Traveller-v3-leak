@@ -1,5 +1,92 @@
 game.ReplicatedStorage["01_server"]:FireServer("cmd", "-ch")
 wait(0.5)
+local Player = game:GetService("Players").LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+
+-- Tracks the base names of hats we have seen
+-- Format: ["AccessoryName"] = highest_number_assigned
+local hatTracker = {}
+
+-- Function to check what hats already exist in the character
+local function scanCurrentHats()
+    for _, child in ipairs(Character:GetChildren()) do
+        if child:IsA("Accessory") then
+            local name = child.Name
+            
+            -- Check if the hat already has a trailing number we or something else gave it
+            local baseName, existingNum = name:match("^(.-)(%d+)$")
+            
+            if existingNum then
+                local num = tonumber(existingNum)
+                if not hatTracker[baseName] or num > hatTracker[baseName] then
+                    hatTracker[baseName] = num
+                end
+            else
+                -- It's a clean name. If it's not tracked yet, log it as 0 (the original)
+                if not hatTracker[name] then
+                    hatTracker[name] = 0
+                end
+            end
+        end
+    end
+end
+
+-- Function processed whenever a brand new item is added
+local function handleNewChild(child)
+    if not child:IsA("Accessory") then return end
+    
+    local name = child.Name
+    local baseName, existingNum = name:match("^(.-)(%d+)$")
+    
+    -- If the incoming hat already has a number, just log it and ignore
+    if existingNum then
+        local num = tonumber(existingNum)
+        if not hatTracker[baseName] or num > hatTracker[baseName] then
+            hatTracker[baseName] = num
+        end
+        return
+    end
+    
+    -- LOGIC FOR CLEAN DUPLICATES:
+    if hatTracker[name] ~= nil then
+        -- We have seen this clean name before! This is a duplicate.
+        -- Increment the count (the first duplicate gets 1, next gets 2, etc.)
+        hatTracker[name] = hatTracker[name] + 1
+        
+        local newName = name .. tostring(hatTracker[name])
+        child.Name = newName
+        print("Sudo>{Duplicated accessory changed to} " .. newName)
+    else
+        -- First time seeing this hat entirely. Keep it original and register it.
+        hatTracker[name] = 0
+        print("Sudo Error>{Registered original name} " .. name)
+    end
+end
+
+-- 1. Initial scan of your current inventory
+scanCurrentHats()
+
+-- 2. Watch for any new hats being cloned/moved into the character
+Character.ChildAdded:Connect(function(child)
+    task.wait() -- Microscopic pause to ensure the object is fully loaded in Dex
+    handleNewChild(child)
+end)
+
+-- 3. Respawn protection
+Player.CharacterAdded:Connect(function(newCharacter)
+    Character = newCharacter
+    hatTracker = {} -- Clear history for the new life
+    scanCurrentHats()
+    
+    Character.ChildAdded:Connect(function(child)
+        task.wait()
+        handleNewChild(child)
+    end)
+end)
+
+print("this is used only for Renaming Looped Hats ,so please Dont judge if i made half code with AI and half mine,i couldn't get the yats to name themselves...")
+
+wait(1)
 local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
